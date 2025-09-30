@@ -11,25 +11,80 @@ import threading
 from datetime import datetime
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import seaborn as sns
 import json
 
-# Add comprehensive numpy compatibility fixes
-sys.modules['numpy._core'] = numpy
-if not hasattr(numpy, '_core'):
-    numpy._core = numpy
-if not hasattr(numpy, '_core.multiarray'):
-    numpy._core.multiarray = numpy
+# Handle numpy compatibility issues for pickle loading
+import sys
 
-# Set seaborn style for plots
-sns.set_style("whitegrid")
+# Comprehensive numpy compatibility fix for different versions
+def setup_numpy_compatibility():
+    try:
+        import numpy._core
+    except ImportError:
+        try:
+            import numpy.core
+            sys.modules['numpy._core'] = numpy.core
+            sys.modules['numpy._core.multiarray'] = numpy.core.multiarray
+            sys.modules['numpy._core.umath'] = numpy.core.umath
+        except ImportError:
+            # Fallback for older numpy versions
+            sys.modules['numpy._core'] = numpy
+            sys.modules['numpy._core.multiarray'] = numpy
+            sys.modules['numpy._core.umath'] = numpy
+
+setup_numpy_compatibility()
+
+# Define preprocessing function at module level so it can be pickled/unpickled
+def preprocess_text(text):
+    """Preprocess text for fake news detection - enhanced version matching Kaggle"""
+    if not text:
+        return ""
+    
+    # Convert to lowercase
+    text = str(text).lower()
+    
+    # Remove URLs, emails, HTML tags
+    text = re.sub(r'http\S+|www\S+|https\S+|\S+@\S+|<.*?>', '', text)
+    
+    # Remove special characters and numbers, but keep spaces
+    text = re.sub(r'[^a-zA-Z\s]', '', text)
+    
+    # Remove extra whitespace and normalize
+    text = ' '.join(text.split())
+    
+    # Remove very short words (less than 2 characters)
+    words = text.split()
+    words = [word for word in words if len(word) >= 2]
+    text = ' '.join(words)
+    
+    return text
+
+# Set matplotlib style for plots (equivalent to seaborn whitegrid)
+plt.style.use('default')
+plt.rcParams['axes.grid'] = True
+plt.rcParams['grid.color'] = 'white'
+plt.rcParams['axes.facecolor'] = '#f0f0f0'
 
 class FakeNewsDetectorApp:
     def __init__(self, root):
         self.root = root
         self.root.title("ML Fake News Detection System")
-        self.root.geometry("1400x900")
-        self.root.minsize(1200, 800)
+        
+        # Get screen dimensions
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        
+        # Calculate responsive window size (70% of screen size, more compact)
+        window_width = min(1200, int(screen_width * 0.7))
+        window_height = min(750, int(screen_height * 0.7))
+        
+        # Calculate center position
+        x = (screen_width - window_width) // 2
+        y = (screen_height - window_height) // 2
+        
+        # Set geometry with center positioning
+        self.root.geometry(f"{window_width}x{window_height}+{x}+{y}")
+        self.root.minsize(900, 550)  # Reduced minimum size for smaller screens
         
         # Configure the style
         self.style = ttk.Style()
@@ -60,7 +115,6 @@ class FakeNewsDetectorApp:
         self.scaler = None
         self.preprocess_text = None
         self.best_model_name = None
-        self.history = []  # Store prediction history
         
         # Load models
         self.load_models()
@@ -102,18 +156,18 @@ class FakeNewsDetectorApp:
                       background=[('active', '#65a30d')])
         
         # Label styles
-        self.style.configure('TLabel', background='#ffffff', font=('Segoe UI', 11), foreground='#374151')
-        self.style.configure('Title.TLabel', font=('Segoe UI', 28, 'bold'), foreground='#15803d')
-        self.style.configure('Header.TLabel', font=('Segoe UI', 18, 'bold'), foreground='#374151')
-        self.style.configure('Subheader.TLabel', font=('Segoe UI', 14, 'bold'), foreground='#374151')
-        self.style.configure('Result.TLabel', font=('Segoe UI', 14), foreground='#374151')
-        self.style.configure('Fake.TLabel', foreground='#be123c', font=('Segoe UI', 20, 'bold'))
-        self.style.configure('Real.TLabel', foreground='#15803d', font=('Segoe UI', 20, 'bold'))
-        self.style.configure('Muted.TLabel', foreground='#6b7280', font=('Segoe UI', 10))
+        self.style.configure('TLabel', background='#ffffff', font=('Segoe UI', 10), foreground='#374151')
+        self.style.configure('Title.TLabel', font=('Segoe UI', 24, 'bold'), foreground='#15803d')
+        self.style.configure('Header.TLabel', font=('Segoe UI', 16, 'bold'), foreground='#374151')
+        self.style.configure('Subheader.TLabel', font=('Segoe UI', 12, 'bold'), foreground='#374151')
+        self.style.configure('Result.TLabel', font=('Segoe UI', 12), foreground='#374151')
+        self.style.configure('Fake.TLabel', foreground='#be123c', font=('Segoe UI', 18, 'bold'))
+        self.style.configure('Real.TLabel', foreground='#15803d', font=('Segoe UI', 18, 'bold'))
+        self.style.configure('Muted.TLabel', foreground='#6b7280', font=('Segoe UI', 9))
         
         # Card label styles
-        self.style.configure('Card.TLabel', background='#f0fdf4', font=('Segoe UI', 11), foreground='#374151')
-        self.style.configure('CardHeader.TLabel', background='#f0fdf4', font=('Segoe UI', 12, 'bold'), foreground='#374151')
+        self.style.configure('Card.TLabel', background='#f0fdf4', font=('Segoe UI', 10), foreground='#374151')
+        self.style.configure('CardHeader.TLabel', background='#f0fdf4', font=('Segoe UI', 11, 'bold'), foreground='#374151')
         
         # Notebook styles
         self.style.configure('TNotebook', background='#ffffff', borderwidth=0)
@@ -132,16 +186,118 @@ class FakeNewsDetectorApp:
 
     def load_models(self):
         """Load all model components from files"""
-        models_dir = "models"
+        # Handle both development and executable paths
+        if getattr(sys, 'frozen', False):
+            # Running as executable
+            models_dir = os.path.join(sys._MEIPASS, "new_models")
+        else:
+            # Running as script
+            models_dir = "new_models"
         
         try:
             # Add debug prints to diagnose issues
             print(f"Starting model loading from directory: {models_dir}")
             print(f"Directory exists: {os.path.exists(models_dir)}")
             
-            # Since we can't load the pickled models due to numpy compatibility issues,
-            # let's create new models for demonstration purposes
+            if os.path.exists(models_dir):
+                # Try to load the actual trained models
+                print("Attempting to load actual trained models")
+                
+                # Load vectorizer (suppress sklearn version warnings)
+                vectorizer_path = os.path.join(models_dir, "tfidf_vectorizer.pkl")
+                if os.path.exists(vectorizer_path):
+                    import warnings
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        with open(vectorizer_path, 'rb') as f:
+                            self.vectorizer = pickle.load(f)
+                    print("Vectorizer loaded successfully")
+                
+                # Load preprocessing function (use module-level function as fallback)
+                # Note: Enhanced models don't have separate preprocessing function
+                print("Using module-level preprocessing function")
+                self.preprocess_text = preprocess_text
+                
+                # Load models with special handling for BPNN numpy issues
+                model_files = {
+                    'Naive Bayes': "naive_bayes.pkl",
+                    'SVM': "svm.pkl", 
+                    'BPNN': "bpnn.pkl"
+                }
+                
+                self.models = {}
+                for model_name, filename in model_files.items():
+                    model_path = os.path.join(models_dir, filename)
+                    if os.path.exists(model_path):
+                        try:
+                            with warnings.catch_warnings():
+                                warnings.simplefilter("ignore")
+                                
+                                # Special handling for BPNN model with numpy random state issues
+                                if model_name == 'BPNN':
+                                    # Try to handle numpy random state compatibility
+                                    try:
+                                        with open(model_path, 'rb') as f:
+                                            model = pickle.load(f)
+                                            # Reset random state to avoid numpy compatibility issues
+                                            if hasattr(model, 'random_state'):
+                                                model.random_state = 42
+                                            self.models[model_name] = model
+                                    except Exception as bpnn_error:
+                                        print(f"BPNN pickle loading failed: {bpnn_error}")
+                                        # Create a new BPNN model as fallback
+                                        from sklearn.neural_network import MLPClassifier
+                                        self.models[model_name] = MLPClassifier(
+                                            hidden_layer_sizes=(100,), 
+                                            max_iter=300, 
+                                            random_state=42,
+                                            solver='adam',
+                                            alpha=0.0001
+                                        )
+                                        print(f"Created new {model_name} model as fallback")
+                                        continue
+                                else:
+                                    with open(model_path, 'rb') as f:
+                                        self.models[model_name] = pickle.load(f)
+                                        
+                            print(f"{model_name} model loaded successfully")
+                        except Exception as e:
+                            print(f"Failed to load {model_name} model: {e}")
+                            # For critical models, create fallbacks
+                            if model_name == 'Naive Bayes':
+                                from sklearn.naive_bayes import MultinomialNB
+                                self.models[model_name] = MultinomialNB()
+                                print(f"Created new {model_name} model as fallback")
+                            elif model_name == 'SVM':
+                                from sklearn.svm import SVC
+                                self.models[model_name] = SVC(probability=True, random_state=42)
+                                print(f"Created new {model_name} model as fallback")
+                
+                # Load scaler
+                scaler_path = os.path.join(models_dir, "scaler.pkl")
+                if os.path.exists(scaler_path):
+                    try:
+                        with warnings.catch_warnings():
+                            warnings.simplefilter("ignore")
+                            with open(scaler_path, 'rb') as f:
+                                self.scaler = pickle.load(f)
+                        print("Scaler loaded successfully")
+                    except Exception as e:
+                        print(f"Failed to load scaler: {e}")
+                        # Create a default scaler
+                        from sklearn.preprocessing import StandardScaler
+                        self.scaler = StandardScaler()
+                else:
+                    from sklearn.preprocessing import StandardScaler
+                    self.scaler = StandardScaler()
+                
+                self.best_model_name = 'BPNN'
+                
+                if self.models and self.vectorizer:
+                    print("All models loaded successfully from pickle files")
+                    return
             
+            # Fallback: create new models for demonstration
             print("Creating new models for demonstration")
             
             # Create TF-IDF vectorizer
@@ -197,13 +353,13 @@ class FakeNewsDetectorApp:
     def create_layout(self):
         """Create the main application layout"""
         
-        # Main container with padding
+        # Main container with padding (directly in root)
         main_container = tk.Frame(self.root, bg=self.bg_color)
-        main_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        main_container.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
         
         # Header section
         header_frame = tk.Frame(main_container, bg=self.bg_color)
-        header_frame.pack(fill=tk.X, pady=(0, 30))
+        header_frame.pack(fill=tk.X, pady=(0, 20))
         
         # App title and subtitle
         title_label = ttk.Label(
@@ -235,30 +391,32 @@ class FakeNewsDetectorApp:
         content_frame = tk.Frame(main_container, bg=self.bg_color)
         content_frame.pack(fill=tk.BOTH, expand=True)
         
-        # Left panel - Input and controls
-        left_panel = tk.Frame(content_frame, bg=self.bg_color, width=500)
-        left_panel.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 20))
+        # Left panel - Input and controls (responsive width)
+        screen_width = self.root.winfo_screenwidth()
+        panel_width = min(480, int(screen_width * 0.32))  # Reduced from 550 to 480, 32% of screen
+        left_panel = tk.Frame(content_frame, bg=self.bg_color, width=panel_width)
+        left_panel.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 15))
         left_panel.pack_propagate(False)
         
         # Input card
-        input_card = ttk.Frame(left_panel, style='Card.TFrame', padding=20)
-        input_card.pack(fill=tk.X, pady=(0, 20))
+        input_card = ttk.Frame(left_panel, style='Card.TFrame', padding=15)
+        input_card.pack(fill=tk.X, pady=(0, 12))  # Reduced padding and spacing
         
         input_header = ttk.Label(input_card, text="News Text Analysis", style='CardHeader.TLabel')
-        input_header.pack(anchor=tk.W, pady=(0, 15))
+        input_header.pack(anchor=tk.W, pady=(0, 12))
         
         input_label = ttk.Label(input_card, text="Enter or paste news text to analyze:", style='Card.TLabel')
-        input_label.pack(anchor=tk.W, pady=(0, 8))
+        input_label.pack(anchor=tk.W, pady=(0, 6))
         
         # Text input with modern styling
         text_frame = tk.Frame(input_card, bg='#f0fdf4')
-        text_frame.pack(fill=tk.X, pady=(0, 15))
+        text_frame.pack(fill=tk.X, pady=(0, 12))
         
         self.text_input = scrolledtext.ScrolledText(
             text_frame, 
-            height=8, 
+            height=5,  # Reduced from 6 to 5 to save space
             wrap=tk.WORD,
-            font=('Segoe UI', 11),
+            font=('Segoe UI', 10),
             background="white",
             foreground=self.text_color,
             borderwidth=1,
@@ -290,30 +448,65 @@ class FakeNewsDetectorApp:
         )
         self.clear_btn.pack(side=tk.LEFT)
         
-        # History preview card
-        history_card = ttk.Frame(left_panel, style='Card.TFrame', padding=20)
-        history_card.pack(fill=tk.BOTH, expand=True)
+        # Threshold controls card
+        threshold_card = ttk.Frame(left_panel, style='Card.TFrame', padding=12)  # Reduced padding from 15 to 12
+        threshold_card.pack(fill=tk.X, pady=(0, 12))  # Reduced from 15 to 12
         
-        history_header = ttk.Label(history_card, text="Recent Analysis", style='CardHeader.TLabel')
-        history_header.pack(anchor=tk.W, pady=(0, 10))
+        threshold_header = ttk.Label(threshold_card, text="Classification Thresholds", style='CardHeader.TLabel')
+        threshold_header.pack(anchor=tk.W, pady=(0, 8))  # Reduced from 10 to 8
         
-        # History listbox with modern styling
-        history_frame = tk.Frame(history_card, bg='#f0fdf4')
-        history_frame.pack(fill=tk.BOTH, expand=True)
+        # Initialize threshold values
+        self.thresholds = {
+            'Naive Bayes': tk.DoubleVar(value=0.5),
+            'SVM': tk.DoubleVar(value=0.5),
+            'BPNN': tk.DoubleVar(value=0.5)
+        }
         
-        self.history_listbox = tk.Listbox(
-            history_frame,
-            font=('Segoe UI', 10),
-            background="white",
-            foreground=self.text_color,
-            selectbackground=self.primary_color,
-            selectforeground="white",
-            borderwidth=0,
-            highlightthickness=0,
-            activestyle='none'
+        # Create threshold sliders for each model
+        for model_name in ['Naive Bayes', 'SVM', 'BPNN']:
+            model_frame = tk.Frame(threshold_card, bg='#f0fdf4')
+            model_frame.pack(fill=tk.X, pady=(0, 6))  # Reduced from 8 to 6
+            
+            # Model label
+            model_label = ttk.Label(
+                model_frame, 
+                text=f"{model_name}:", 
+                style='Card.TLabel'
+            )
+            model_label.pack(anchor=tk.W)
+            
+            # Threshold value display and slider container
+            threshold_container = tk.Frame(model_frame, bg='#f0fdf4')
+            threshold_container.pack(fill=tk.X, pady=(2, 0))  # Reduced from 3 to 2
+            
+            # Threshold value display
+            threshold_value_label = ttk.Label(
+                threshold_container,
+                text=f"{self.thresholds[model_name].get():.2f}",
+                style='Muted.TLabel'
+            )
+            threshold_value_label.pack(side=tk.RIGHT, padx=(10, 0))
+            
+            # Threshold slider
+            threshold_slider = ttk.Scale(
+                threshold_container,
+                from_=0.1,
+                to=0.9,
+                variable=self.thresholds[model_name],
+                orient=tk.HORIZONTAL,
+                command=lambda val, label=threshold_value_label, var=self.thresholds[model_name]: self.update_threshold_display(val, label, var)
+            )
+            threshold_slider.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        
+        # Auto-update checkbox
+        self.auto_update_var = tk.BooleanVar(value=False)
+        auto_update_cb = ttk.Checkbutton(
+            threshold_card,
+            text="Auto-update predictions",
+            variable=self.auto_update_var,
+            style='Card.TCheckbutton'
         )
-        self.history_listbox.pack(fill=tk.BOTH, expand=True, padx=1, pady=1)
-        self.history_listbox.bind("<Double-Button-1>", self.load_from_history)
+        auto_update_cb.pack(anchor=tk.W, pady=(6, 0))  # Reduced from 8 to 6
         
         # Right panel - Results and visualizations
         right_panel = tk.Frame(content_frame, bg=self.bg_color)
@@ -346,10 +539,10 @@ class FakeNewsDetectorApp:
         
         # Status bar
         status_bar = tk.Frame(main_container, bg=self.border_color, height=1)
-        status_bar.pack(fill=tk.X, pady=(20, 0))
+        status_bar.pack(fill=tk.X, pady=(15, 0))
         
         status_container = tk.Frame(main_container, bg=self.bg_color)
-        status_container.pack(fill=tk.X, pady=(10, 0))
+        status_container.pack(fill=tk.X, pady=(8, 0))
         
         self.status_label = ttk.Label(
             status_container, 
@@ -368,11 +561,11 @@ class FakeNewsDetectorApp:
     def create_results_layout(self):
         """Create the results tab layout"""
         results_container = tk.Frame(self.results_tab, bg=self.bg_color)
-        results_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        results_container.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
         
         # Main verdict card
-        verdict_card = ttk.Frame(results_container, style='Card.TFrame', padding=25)
-        verdict_card.pack(fill=tk.X, pady=(0, 20))
+        verdict_card = ttk.Frame(results_container, style='Card.TFrame', padding=20)
+        verdict_card.pack(fill=tk.X, pady=(0, 15))
         
         # Verdict header
         verdict_header_frame = tk.Frame(verdict_card, bg='#f0fdf4')
@@ -420,11 +613,11 @@ class FakeNewsDetectorApp:
         self.confidence_text.pack(side=tk.RIGHT, padx=(10, 0))
         
         # Model results section
-        models_results_card = ttk.Frame(results_container, style='Card.TFrame', padding=20)
+        models_results_card = ttk.Frame(results_container, style='Card.TFrame', padding=15)
         models_results_card.pack(fill=tk.BOTH, expand=True)
         
         models_header = ttk.Label(models_results_card, text="Individual Model Predictions", style='CardHeader.TLabel')
-        models_header.pack(anchor=tk.W, pady=(0, 15))
+        models_header.pack(anchor=tk.W, pady=(0, 12))
         
         # Create model results table
         self.create_model_results_table(models_results_card)
@@ -435,7 +628,7 @@ class FakeNewsDetectorApp:
         table_frame.pack(fill=tk.BOTH, expand=True)
         
         # Table headers
-        headers = ["Model", "Prediction", "Confidence"] #, "Fake Prob", "Real Prob"]
+        headers = ["Model", "Prediction", "Confidence", "Threshold"]
         header_frame = tk.Frame(table_frame, bg='white', relief='solid', borderwidth=1)
         header_frame.pack(fill=tk.X, pady=(0, 1))
         
@@ -443,11 +636,11 @@ class FakeNewsDetectorApp:
             header_label = tk.Label(
                 header_frame, 
                 text=header, 
-                font=('Segoe UI', 11, 'bold'),
+                font=('Segoe UI', 10, 'bold'),
                 bg='white',
                 fg=self.primary_color,
-                padx=10,
-                pady=10
+                padx=8,
+                pady=8
             )
             header_label.grid(row=0, column=i, sticky='ew', padx=0, pady=0)
             header_frame.grid_columnconfigure(i, weight=1, uniform="col")
@@ -463,80 +656,70 @@ class FakeNewsDetectorApp:
             # Model name
             model_label = tk.Label(
                 row_frame, text=model_name, 
-                font=('Segoe UI', 10, 'bold'),
+                font=('Segoe UI', 9, 'bold'),
                 bg='white', fg=self.text_color,
-                padx=10, pady=8
+                padx=8, pady=6
             )
             model_label.grid(row=0, column=0, sticky='ew', padx=0, pady=0)
             
             # Prediction
             prediction_label = tk.Label(
                 row_frame, text="-", 
-                font=('Segoe UI', 10, 'bold'),
+                font=('Segoe UI', 9, 'bold'),
                 bg='white', fg=self.muted_color,
-                padx=10, pady=8
+                padx=8, pady=6
             )
             prediction_label.grid(row=0, column=1, sticky='ew', padx=0, pady=0)
             
             # Confidence
             confidence_label = tk.Label(
                 row_frame, text="-", 
-                font=('Segoe UI', 10),
+                font=('Segoe UI', 9),
                 bg='white', fg=self.text_color,
-                padx=10, pady=8
+                padx=8, pady=6
             )
             confidence_label.grid(row=0, column=2, sticky='ew', padx=0, pady=0)
             
-            # Fake probability
-            # fake_prob_label = tk.Label(
-            #     row_frame, text="-", 
-            #     font=('Segoe UI', 10),
-            #     bg='white', fg=self.fake_color,
-            #     padx=10, pady=8
-            # )
-            # fake_prob_label.grid(row=0, column=3, sticky='ew', padx=0, pady=0)
-            
-            # Real probability
-            # real_prob_label = tk.Label(
-            #     row_frame, text="-", 
-            #     font=('Segoe UI', 10),
-            #     bg='white', fg=self.real_color,
-            #     padx=10, pady=8
-            # )
-            # real_prob_label.grid(row=0, column=4, sticky='ew', padx=0, pady=0)
+            # Threshold
+            threshold_label = tk.Label(
+                row_frame, text="-", 
+                font=('Segoe UI', 9),
+                bg='white', fg=self.muted_color,
+                padx=8, pady=6
+            )
+            threshold_label.grid(row=0, column=3, sticky='ew', padx=0, pady=0)
             
             # Configure column weights with uniform sizing
-            for i in range(3): # Changed from 5 to 3 columns
+            for i in range(4): # Updated to 4 columns
                 row_frame.grid_columnconfigure(i, weight=1, uniform="col")
             
             # Store references
             self.model_result_rows[model_name] = {
                 'prediction': prediction_label,
                 'confidence': confidence_label,
-                # 'fake_prob': fake_prob_label,
-                # 'real_prob': real_prob_label
+                'threshold': threshold_label
             }
 
     def create_visualization_layout(self):
         """Create the visualization tab layout"""
         viz_container = tk.Frame(self.viz_tab, bg=self.bg_color)
-        viz_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        viz_container.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
         
         viz_header = ttk.Label(viz_container, text="Model Performance Visualization", style='Header.TLabel')
-        viz_header.pack(anchor=tk.W, pady=(0, 20))
+        viz_header.pack(anchor=tk.W, pady=(0, 15))
         
         # Matplotlib figure
-        self.fig = plt.Figure(figsize=(10, 8), dpi=100, facecolor='white')
+        self.fig = plt.Figure(figsize=(9, 6), dpi=100, facecolor='white')
         self.canvas = FigureCanvasTkAgg(self.fig, master=viz_container)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
     def create_models_layout(self):
         """Create the models information tab"""
         models_container = tk.Frame(self.models_tab, bg=self.bg_color)
-        models_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        models_container.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
         
         models_header = ttk.Label(models_container, text="Machine Learning Models", style='Header.TLabel')
-        models_header.pack(anchor=tk.W, pady=(0, 20))
+        models_header.pack(anchor=tk.W, pady=(0, 15))
         
         # Model cards
         models_info = [
@@ -547,8 +730,8 @@ class FakeNewsDetectorApp:
         ]
         
         for name, description, advantages in models_info:
-            model_card = ttk.Frame(models_container, style='Card.TFrame', padding=20)
-            model_card.pack(fill=tk.X, pady=(0, 15))
+            model_card = ttk.Frame(models_container, style='Card.TFrame', padding=15)
+            model_card.pack(fill=tk.X, pady=(0, 12))
             
             model_name = ttk.Label(model_card, text=name, style='CardHeader.TLabel')
             model_name.pack(anchor=tk.W, pady=(0, 8))
@@ -565,16 +748,14 @@ class FakeNewsDetectorApp:
         self.text_input.insert(tk.END, text)
         self.status_label.config(text=f"Loaded example text ({len(text)} characters)")
 
-    def load_from_history(self, event):
-        """Load analysis from history"""
-        selection = self.history_listbox.curselection()
-        if selection:
-            index = selection[0]
-            if index < len(self.history):
-                history_item = self.history[index]
-                self.text_input.delete(1.0, tk.END)
-                self.text_input.insert(tk.END, history_item["text"])
-                self._update_ui_with_results(history_item)
+    def update_threshold_display(self, value, label, var):
+        """Update threshold display and optionally re-analyze if auto-update is enabled"""
+        label.config(text=f"{float(value):.2f}")
+        
+        # If auto-update is enabled and there's text to analyze
+        if self.auto_update_var.get() and self.text_input.get(1.0, tk.END).strip():
+            # Delay the analysis slightly to avoid rapid-fire updates
+            self.root.after(300, self.analyze_text)
 
     def analyze_text(self):
         """Analyze the entered text for fake news"""
@@ -619,61 +800,81 @@ class FakeNewsDetectorApp:
                 processed_text = self.basic_preprocess(text)
                 print(f"Used fallback preprocessing: '{processed_text[:50]}...'")
             
-            # Since we're using demo models that haven't been trained,
-            # we'll generate simulated predictions instead of actual predictions
-            
-            # Create simulated probabilities based on the text characteristics
-            import random
-            
-            # Use text characteristics to generate somewhat consistent predictions
-            text_length = len(text)
-            word_count = len(text.split())
-            has_caps = any(c.isupper() for c in text)
-            has_exclamation = '!' in text
-            has_question = '?' in text
-            
-            # Initialize fake_probability with some randomness
-            fake_base = 0.3
-            if has_caps:
-                fake_base += 0.1
-            if has_exclamation:
-                fake_base += 0.15
-            if word_count < 15:
-                fake_base += 0.1
+            # Transform text using the trained vectorizer
+            try:
+                text_tfidf = self.vectorizer.transform([processed_text])
+                print(f"Text vectorized successfully. Shape: {text_tfidf.shape}")
+            except Exception as e:
+                print(f"Error vectorizing text: {e}")
+                raise ValueError(f"Failed to vectorize text: {e}")
             
             # Store all results
             all_predictions = {}
             
-            # Generate simulated predictions for each model
-            import random
-            
-            for model_name in self.models.keys():
-                # Adjust fake probability based on model type and add randomness
-                if model_name == 'Naive Bayes':
-                    fake_prob = min(0.95, max(0.05, fake_base - 0.05 + random.uniform(-0.1, 0.1)))
-                elif model_name == 'SVM':
-                    fake_prob = min(0.95, max(0.05, fake_base + 0.1 + random.uniform(-0.1, 0.1)))
-                else:  # BPNN
-                    fake_prob = min(0.95, max(0.05, fake_base + random.uniform(-0.15, 0.15)))
-                
-                # Calculate real probability
-                real_prob = 1.0 - fake_prob
-                
-                # Determine prediction
-                prediction = 0 if fake_prob > real_prob else 1
-                
-                # Calculate confidence and result
-                result = "REAL" if prediction == 1 else "FAKE"
-                confidence = real_prob if prediction == 1 else fake_prob
-                
-                all_predictions[model_name] = {
-                    'prediction': result,
-                    'confidence': confidence,
-                    'fake_probability': fake_prob,
-                    'real_probability': real_prob
-                }
-                
-                print(f"{model_name} prediction: {result} (confidence: {confidence:.2f})")
+            # Get actual predictions from trained models
+            for model_name, model in self.models.items():
+                try:
+                    # Get current threshold for this model
+                    threshold = self.thresholds.get(model_name, tk.DoubleVar(value=0.5)).get()
+                    
+                    # Get probability predictions from the model
+                    if hasattr(model, 'predict_proba'):
+                        # For models that support probability prediction
+                        probabilities = model.predict_proba(text_tfidf)[0]
+                        fake_prob = probabilities[0]  # Class 0 = Fake
+                        real_prob = probabilities[1]  # Class 1 = Real
+                    else:
+                        # For models that don't support predict_proba, use decision_function or predict
+                        prediction = model.predict(text_tfidf)[0]
+                        if hasattr(model, 'decision_function'):
+                            # Use decision function to estimate confidence
+                            decision_score = model.decision_function(text_tfidf)[0]
+                            # Convert decision score to probability-like values
+                            confidence_score = 1 / (1 + np.exp(-decision_score))  # Sigmoid
+                            if prediction == 1:  # Real
+                                real_prob = confidence_score
+                                fake_prob = 1 - confidence_score
+                            else:  # Fake
+                                fake_prob = confidence_score
+                                real_prob = 1 - confidence_score
+                        else:
+                            # Fallback: assign moderate confidence
+                            if prediction == 1:
+                                real_prob = 0.75
+                                fake_prob = 0.25
+                            else:
+                                fake_prob = 0.75
+                                real_prob = 0.25
+                    
+                    # Apply threshold for prediction (threshold is for real news)
+                    prediction = 1 if real_prob >= threshold else 0
+                    
+                    # Calculate result and confidence
+                    result = "REAL" if prediction == 1 else "FAKE"
+                    confidence = real_prob if prediction == 1 else fake_prob
+                    
+                    all_predictions[model_name] = {
+                        'prediction': result,
+                        'confidence': confidence,
+                        'fake_probability': fake_prob,
+                        'real_probability': real_prob,
+                        'threshold': threshold,
+                        'threshold_based': True
+                    }
+                    
+                    print(f"{model_name} prediction: {result} (confidence: {confidence:.2f}, threshold: {threshold:.2f})")
+                    
+                except Exception as e:
+                    print(f"Error predicting with {model_name}: {e}")
+                    # Fallback for this specific model
+                    all_predictions[model_name] = {
+                        'prediction': "UNKNOWN",
+                        'confidence': 0.5,
+                        'fake_probability': 0.5,
+                        'real_probability': 0.5,
+                        'threshold': threshold,
+                        'threshold_based': True
+                    }
             
             
             # Calculate weighted prediction
@@ -701,7 +902,7 @@ class FakeNewsDetectorApp:
             # Record timestamp
             timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             
-            # Store the analysis for history
+            # Store the analysis result
             analysis_result = {
                 "text": text,
                 "timestamp": timestamp,
@@ -709,9 +910,6 @@ class FakeNewsDetectorApp:
                 "confidence": weighted_confidence,
                 "model_predictions": all_predictions
             }
-            
-            # Add to history
-            self.history.append(analysis_result)
             
             # Store last analysis
             self.last_analysis = analysis_result
@@ -781,12 +979,13 @@ class FakeNewsDetectorApp:
                 
                 # Update other fields
                 row_data['confidence'].config(text=f"{pred_data['confidence']:.1%}")
-                # row_data['fake_prob'].config(text=f"{pred_data['fake_probability']:.1%}")
-                # row_data['real_prob'].config(text=f"{pred_data['real_probability']:.1%}")
-        
-        # Update history listbox
-        history_text = f"{analysis_result['timestamp']} - {verdict} ({confidence:.1%})"
-        self.history_listbox.insert(0, history_text)
+                
+                # Update threshold (only for individual models, not ensemble)
+                if model_name != "Weighted Ensemble":
+                    threshold_val = pred_data.get('threshold', 0.5)
+                    row_data['threshold'].config(text=f"{threshold_val:.2f}")
+                else:
+                    row_data['threshold'].config(text="N/A")
         
         # Create visualizations
         self.create_visualizations(model_predictions)

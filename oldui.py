@@ -28,20 +28,22 @@ class FakeNewsDetectorApp:
     def __init__(self, root):
         self.root = root
         self.root.title("ML Fake News Detection System")
-        self.root.geometry("1200x800")
-        self.root.minsize(950, 750)
+        self.root.geometry("1400x900")
+        self.root.minsize(1200, 800)
         
         # Configure the style
         self.style = ttk.Style()
         self.configure_styles()
         
-        # Set app colors
-        self.primary_color = "#1e88e5"  # Blue
-        self.secondary_color = "#ff8f00"  # Amber
-        self.bg_color = "#f5f5f5"  # Light gray
-        self.text_color = "#212121"  # Dark gray
-        self.fake_color = "#e53935"  # Red
-        self.real_color = "#43a047"  # Green
+        self.primary_color = "#15803d"      # Green-700 - trustworthy primary
+        self.secondary_color = "#84cc16"    # Bright green - accent
+        self.bg_color = "#ffffff"           # Clean white background
+        self.card_bg = "#f0fdf4"           # Light green for cards
+        self.text_color = "#374151"         # Dark gray for text
+        self.fake_color = "#be123c"         # Rose-700 for fake news
+        self.real_color = "#15803d"         # Green-700 for real news
+        self.border_color = "#d1d5db"       # Light gray borders
+        self.muted_color = "#6b7280"        # Muted text
         
         # Set app icon if available
         try:
@@ -68,25 +70,65 @@ class FakeNewsDetectorApp:
         
     def configure_styles(self):
         """Configure ttk styles for a modern look"""
-        # Use a modern theme if available
         try:
             self.root.tk.call('source', 'azure.tcl')
             self.style.theme_use('azure')
         except:
-            # Fall back to default theme if azure theme is not available
             available_themes = self.style.theme_names()
             if 'clam' in available_themes:
                 self.style.theme_use('clam')
         
-        # Configure the styles
-        self.style.configure('TFrame', background='#f5f5f5')
-        self.style.configure('TButton', font=('Segoe UI', 11))
-        self.style.configure('TLabel', background='#f5f5f5', font=('Segoe UI', 11))
-        self.style.configure('Header.TLabel', font=('Segoe UI', 16, 'bold'))
-        self.style.configure('Result.TLabel', font=('Segoe UI', 14))
-        self.style.configure('Fake.TLabel', foreground='#e53935', font=('Segoe UI', 16, 'bold'))
-        self.style.configure('Real.TLabel', foreground='#43a047', font=('Segoe UI', 16, 'bold'))
-        self.style.configure('TNotebook.Tab', font=('Segoe UI', 11))
+        # Configure modern styles
+        self.style.configure('TFrame', background='#ffffff')
+        self.style.configure('Card.TFrame', background='#f0fdf4', relief='solid', borderwidth=1)
+        
+        # Button styles
+        self.style.configure('Primary.TButton', 
+                           font=('Segoe UI', 11, 'bold'),
+                           background='#15803d',
+                           foreground='white',
+                           borderwidth=0,
+                           focuscolor='none')
+        self.style.map('Primary.TButton',
+                      background=[('active', '#166534')])
+        
+        self.style.configure('Secondary.TButton', 
+                           font=('Segoe UI', 11),
+                           background='#84cc16',
+                           foreground='#374151',
+                           borderwidth=0,
+                           focuscolor='none')
+        self.style.map('Secondary.TButton',
+                      background=[('active', '#65a30d')])
+        
+        # Label styles
+        self.style.configure('TLabel', background='#ffffff', font=('Segoe UI', 11), foreground='#374151')
+        self.style.configure('Title.TLabel', font=('Segoe UI', 28, 'bold'), foreground='#15803d')
+        self.style.configure('Header.TLabel', font=('Segoe UI', 18, 'bold'), foreground='#374151')
+        self.style.configure('Subheader.TLabel', font=('Segoe UI', 14, 'bold'), foreground='#374151')
+        self.style.configure('Result.TLabel', font=('Segoe UI', 14), foreground='#374151')
+        self.style.configure('Fake.TLabel', foreground='#be123c', font=('Segoe UI', 20, 'bold'))
+        self.style.configure('Real.TLabel', foreground='#15803d', font=('Segoe UI', 20, 'bold'))
+        self.style.configure('Muted.TLabel', foreground='#6b7280', font=('Segoe UI', 10))
+        
+        # Card label styles
+        self.style.configure('Card.TLabel', background='#f0fdf4', font=('Segoe UI', 11), foreground='#374151')
+        self.style.configure('CardHeader.TLabel', background='#f0fdf4', font=('Segoe UI', 12, 'bold'), foreground='#374151')
+        
+        # Notebook styles
+        self.style.configure('TNotebook', background='#ffffff', borderwidth=0)
+        self.style.configure('TNotebook.Tab', 
+                           font=('Segoe UI', 12),
+                           padding=[20, 10],
+                           background='#f9fafb',
+                           foreground='#374151')
+        self.style.map('TNotebook.Tab',
+                      background=[('selected', '#15803d')],
+                      foreground=[('selected', 'white')])
+        
+        # LabelFrame styles
+        self.style.configure('TLabelframe', background='#ffffff', borderwidth=1, relief='solid')
+        self.style.configure('TLabelframe.Label', background='#ffffff', font=('Segoe UI', 12, 'bold'), foreground='#15803d')
 
     def load_models(self):
         """Load all model components from files"""
@@ -138,103 +180,6 @@ class FakeNewsDetectorApp:
             print("Models created successfully for demonstration")
             return
             
-            latest_timestamp = sorted(timestamps, reverse=True)[0]
-            prefix = f"fake_news_detection_{latest_timestamp}"
-            print(f"Found models with timestamp {latest_timestamp}")
-            
-            # Load vectorizer
-            vectorizer_file = f"{prefix}_tfidf_vectorizer.pkl"
-            vectorizer_path = os.path.join(models_dir, vectorizer_file)
-            print(f"Loading vectorizer from {vectorizer_file}")
-            self.vectorizer = safe_load_pickle(vectorizer_path)
-            print("Vectorizer loaded successfully")
-            
-            # Load scaler
-            scaler_file = f"{prefix}_scaler.pkl"
-            scaler_path = os.path.join(models_dir, scaler_file)
-            print(f"Loading scaler from {scaler_file}")
-            self.scaler = safe_load_pickle(scaler_path)
-            print("Scaler loaded successfully")
-            
-            # Load preprocessing function
-            preprocess_file = f"{prefix}_preprocessing.pkl"
-            preprocess_path = os.path.join(models_dir, preprocess_file)
-            print(f"Loading preprocessing from {preprocess_file}")
-            self.preprocess_text = safe_load_pickle(preprocess_path)
-            print("Preprocessing function loaded successfully")
-            
-            # Load individual models
-            model_files = {
-                'Naive Bayes': f"{prefix}_naive_bayes.pkl",
-                'SVM': f"{prefix}_svm.pkl",
-                'BPNN': f"{prefix}_bpnn.pkl"
-            }
-            
-            self.models = {}
-            for model_name, filename in model_files.items():
-                model_path = os.path.join(models_dir, filename)
-                print(f"Loading {model_name} model from {filename}")
-                self.models[model_name] = safe_load_pickle(model_path)
-                print(f"{model_name} model loaded successfully")
-            
-            # Set best model to BPNN or first available model
-            self.best_model_name = 'BPNN' if 'BPNN' in self.models else list(self.models.keys())[0]
-            
-            print(f"Successfully loaded all models")
-            print(f"Available models: {list(self.models.keys())}")
-            return
-            
-            # If no all_components file, try loading individual files
-            print("No all_components file found. Trying to load individual files...")
-            
-            # Find the latest timestamp from files
-            all_files = os.listdir(models_dir)
-            timestamps = set()
-            for filename in all_files:
-                match = re.search(r'fake_news_detection_(\d{8}_\d{6})_', filename)
-                if match:
-                    timestamps.add(match.group(1))
-            
-            if not timestamps:
-                raise FileNotFoundError("No model files found with the expected naming pattern")
-            
-            latest_timestamp = sorted(timestamps, reverse=True)[0]
-            prefix = f"fake_news_detection_{latest_timestamp}"
-            
-            # Load vectorizer
-            vectorizer_file = f"{prefix}_tfidf_vectorizer.pkl"
-            with open(os.path.join(models_dir, vectorizer_file), 'rb') as file:
-                self.vectorizer = pickle.load(file)
-            print(f"Loaded vectorizer from {vectorizer_file}")
-            
-            # Load scaler
-            scaler_file = f"{prefix}_scaler.pkl"
-            with open(os.path.join(models_dir, scaler_file), 'rb') as file:
-                self.scaler = pickle.load(file)
-            print(f"Loaded scaler from {scaler_file}")
-            
-            # Load preprocessing function
-            preprocess_file = f"{prefix}_preprocessing.pkl"
-            with open(os.path.join(models_dir, preprocess_file), 'rb') as file:
-                self.preprocess_text = pickle.load(file)
-            print(f"Loaded preprocessing function from {preprocess_file}")
-            
-            # Load models
-            model_files = {
-                'Naive Bayes': f"{prefix}_naive_bayes.pkl",
-                'SVM': f"{prefix}_svm.pkl",
-                'BPNN': f"{prefix}_bpnn.pkl"
-            }
-            
-            for model_name, filename in model_files.items():
-                with open(os.path.join(models_dir, filename), 'rb') as file:
-                    self.models[model_name] = pickle.load(file)
-                print(f"Loaded {model_name} model from {filename}")
-            
-            # Set best model
-            # Default to BPNN if best model can't be determined
-            self.best_model_name = 'BPNN'
-            
         except Exception as e:
             error_message = f"Failed to load models: {str(e)}"
             print(f"Error loading models: {e}")
@@ -251,458 +196,385 @@ class FakeNewsDetectorApp:
 
     def create_layout(self):
         """Create the main application layout"""
-        # Main frame
-        main_frame = ttk.Frame(self.root, padding=15)
-        main_frame.pack(fill=tk.BOTH, expand=True)
         
-        # Application title
-        title_frame = ttk.Frame(main_frame)
-        title_frame.pack(fill=tk.X, pady=(0, 15))
+        # Main container with padding
+        main_container = tk.Frame(self.root, bg=self.bg_color)
+        main_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
         
+        # Header section
+        header_frame = tk.Frame(main_container, bg=self.bg_color)
+        header_frame.pack(fill=tk.X, pady=(0, 30))
+        
+        # App title and subtitle
         title_label = ttk.Label(
-            title_frame, 
-            text="ML Fake News Detection System", 
-            font=("Segoe UI", 24, "bold"),
-            foreground=self.primary_color
+            header_frame, 
+            text="ML Fake News Detection", 
+            style='Title.TLabel'
         )
-        title_label.pack(side=tk.LEFT)
+        title_label.pack(anchor=tk.W)
         
-        # Accuracy display
+        subtitle_label = ttk.Label(
+            header_frame, 
+            text="Advanced machine learning system for news authenticity analysis", 
+            style='Muted.TLabel'
+        )
+        subtitle_label.pack(anchor=tk.W, pady=(5, 0))
+        
+        # Status indicator
         if self.models:
-            accuracy_text = f"Best Model: {self.best_model_name}"
-            accuracy_label = ttk.Label(
-                title_frame, 
-                text=accuracy_text, 
-                font=("Segoe UI", 12),
-                foreground=self.secondary_color
-            )
-            accuracy_label.pack(side=tk.RIGHT, padx=10)
+            status_frame = tk.Frame(header_frame, bg=self.bg_color)
+            status_frame.pack(anchor=tk.E, side=tk.RIGHT)
+            
+            status_dot = tk.Label(status_frame, text="●", fg=self.real_color, bg=self.bg_color, font=('Segoe UI', 16))
+            status_dot.pack(side=tk.LEFT)
+            
+            status_text = ttk.Label(status_frame, text=f"Models Ready • Best: {self.best_model_name}", style='Muted.TLabel')
+            status_text.pack(side=tk.LEFT, padx=(5, 0))
         
-        # Create top frame for input
-        top_frame = ttk.Frame(main_frame)
-        top_frame.pack(fill=tk.X, pady=10)
+        # Main content area
+        content_frame = tk.Frame(main_container, bg=self.bg_color)
+        content_frame.pack(fill=tk.BOTH, expand=True)
         
-        # Input label
-        input_label = ttk.Label(top_frame, text="Enter News Text:", style='Header.TLabel')
-        input_label.pack(anchor=tk.W, pady=(0, 5))
+        # Left panel - Input and controls
+        left_panel = tk.Frame(content_frame, bg=self.bg_color, width=500)
+        left_panel.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 20))
+        left_panel.pack_propagate(False)
         
-        # Input text area with scrollbar
+        # Input card
+        input_card = ttk.Frame(left_panel, style='Card.TFrame', padding=20)
+        input_card.pack(fill=tk.X, pady=(0, 20))
+        
+        input_header = ttk.Label(input_card, text="News Text Analysis", style='CardHeader.TLabel')
+        input_header.pack(anchor=tk.W, pady=(0, 15))
+        
+        input_label = ttk.Label(input_card, text="Enter or paste news text to analyze:", style='Card.TLabel')
+        input_label.pack(anchor=tk.W, pady=(0, 8))
+        
+        # Text input with modern styling
+        text_frame = tk.Frame(input_card, bg='#f0fdf4')
+        text_frame.pack(fill=tk.X, pady=(0, 15))
+        
         self.text_input = scrolledtext.ScrolledText(
-            top_frame, 
-            height=6, 
+            text_frame, 
+            height=8, 
             wrap=tk.WORD,
-            font=("Segoe UI", 11),
+            font=('Segoe UI', 11),
             background="white",
+            foreground=self.text_color,
             borderwidth=1,
-            relief="solid"
+            relief="solid",
+            highlightthickness=1,
+            highlightcolor=self.primary_color,
+            selectbackground=self.secondary_color,
+            selectforeground=self.text_color
         )
-        self.text_input.pack(fill=tk.X, pady=5)
+        self.text_input.pack(fill=tk.X, padx=1, pady=1)
         
-        # Button frame
-        button_frame = ttk.Frame(top_frame)
-        button_frame.pack(fill=tk.X, pady=10)
+        # Button row
+        button_frame = tk.Frame(input_card, bg='#f0fdf4')
+        button_frame.pack(fill=tk.X)
         
-        # Analyze button
         self.analyze_btn = ttk.Button(
             button_frame, 
-            text="Analyze Text", 
-            command=self.analyze_text
+            text="🔍 Analyze Text", 
+            command=self.analyze_text,
+            style='Primary.TButton'
         )
-        self.analyze_btn.pack(side=tk.LEFT, padx=5)
+        self.analyze_btn.pack(side=tk.LEFT, padx=(0, 10))
         
-        # Clear button
         self.clear_btn = ttk.Button(
             button_frame, 
-            text="Clear Text", 
-            command=lambda: self.text_input.delete(1.0, tk.END)
+            text="Clear", 
+            command=lambda: self.text_input.delete(1.0, tk.END),
+            style='Secondary.TButton'
         )
-        self.clear_btn.pack(side=tk.LEFT, padx=5)
+        self.clear_btn.pack(side=tk.LEFT)
         
-        # Create notebook for results
-        self.result_notebook = ttk.Notebook(main_frame)
-        self.result_notebook.pack(fill=tk.BOTH, expand=True, pady=10)
+        # History preview card
+        history_card = ttk.Frame(left_panel, style='Card.TFrame', padding=20)
+        history_card.pack(fill=tk.BOTH, expand=True)
         
-        # Style the notebook tabs
-        self.style.configure('TNotebook', background=self.bg_color)
-        self.style.configure('TNotebook.Tab', 
-                           padding=[10, 5],
-                           font=('Segoe UI', 11))
+        history_header = ttk.Label(history_card, text="Recent Analysis", style='CardHeader.TLabel')
+        history_header.pack(anchor=tk.W, pady=(0, 10))
         
-        # Tab 1: Main Results
-        self.result_tab = ttk.Frame(self.result_notebook)
-        self.result_notebook.add(self.result_tab, text="Results")
+        # History listbox with modern styling
+        history_frame = tk.Frame(history_card, bg='#f0fdf4')
+        history_frame.pack(fill=tk.BOTH, expand=True)
         
-        # Split the result tab into left and right frames
-        result_left_frame = ttk.Frame(self.result_tab)
-        result_left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=10)
-        
-        result_right_frame = ttk.Frame(self.result_tab)
-        result_right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=10)
-        
-        # Left frame content
-        result_title_frame = ttk.Frame(result_left_frame)
-        result_title_frame.pack(fill=tk.X, pady=(0, 15))
-        
-        self.result_title = ttk.Label(
-            result_title_frame, 
-            text="Analysis Results", 
-            font=("Segoe UI", 18, "bold")
+        self.history_listbox = tk.Listbox(
+            history_frame,
+            font=('Segoe UI', 10),
+            background="white",
+            foreground=self.text_color,
+            selectbackground=self.primary_color,
+            selectforeground="white",
+            borderwidth=0,
+            highlightthickness=0,
+            activestyle='none'
         )
-        self.result_title.pack(side=tk.LEFT)
+        self.history_listbox.pack(fill=tk.BOTH, expand=True, padx=1, pady=1)
+        self.history_listbox.bind("<Double-Button-1>", self.load_from_history)
         
-        self.result_time = ttk.Label(
-            result_title_frame, 
-            text="", 
-            font=("Segoe UI", 10, "italic")
+        # Right panel - Results and visualizations
+        right_panel = tk.Frame(content_frame, bg=self.bg_color)
+        right_panel.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
+        
+        # Results notebook with modern tabs
+        self.result_notebook = ttk.Notebook(right_panel)
+        self.result_notebook.pack(fill=tk.BOTH, expand=True)
+        
+        # Results tab
+        self.results_tab = tk.Frame(self.result_notebook, bg=self.bg_color)
+        self.result_notebook.add(self.results_tab, text="📊 Analysis Results")
+        
+        # Create results layout
+        self.create_results_layout()
+        
+        # Visualizations tab
+        self.viz_tab = tk.Frame(self.result_notebook, bg=self.bg_color)
+        self.result_notebook.add(self.viz_tab, text="📈 Visualizations")
+        
+        # Create visualization layout
+        self.create_visualization_layout()
+        
+        # Models tab
+        self.models_tab = tk.Frame(self.result_notebook, bg=self.bg_color)
+        self.result_notebook.add(self.models_tab, text="🤖 Model Details")
+        
+        # Create models layout
+        self.create_models_layout()
+        
+        # Status bar
+        status_bar = tk.Frame(main_container, bg=self.border_color, height=1)
+        status_bar.pack(fill=tk.X, pady=(20, 0))
+        
+        status_container = tk.Frame(main_container, bg=self.bg_color)
+        status_container.pack(fill=tk.X, pady=(10, 0))
+        
+        self.status_label = ttk.Label(
+            status_container, 
+            text="Ready to analyze news text. Enter text above and click 'Analyze Text'.",
+            style='Muted.TLabel'
         )
-        self.result_time.pack(side=tk.RIGHT, pady=5)
+        self.status_label.pack(side=tk.LEFT)
         
-        # Main verdict container - more compact
-        verdict_frame = ttk.Frame(result_left_frame)
-        verdict_frame.pack(fill=tk.X, pady=(10, 10))
-        
-        verdict_label = ttk.Label(
-            verdict_frame, 
-            text="VERDICT:", 
-            font=("Segoe UI", 11)
+        version_label = ttk.Label(
+            status_container, 
+            text="v2.0.0 • Enhanced UI",
+            style='Muted.TLabel'
         )
-        verdict_label.pack(anchor=tk.W)
+        version_label.pack(side=tk.RIGHT)
+
+    def create_results_layout(self):
+        """Create the results tab layout"""
+        results_container = tk.Frame(self.results_tab, bg=self.bg_color)
+        results_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
         
+        # Main verdict card
+        verdict_card = ttk.Frame(results_container, style='Card.TFrame', padding=25)
+        verdict_card.pack(fill=tk.X, pady=(0, 20))
+        
+        # Verdict header
+        verdict_header_frame = tk.Frame(verdict_card, bg='#f0fdf4')
+        verdict_header_frame.pack(fill=tk.X, pady=(0, 15))
+        
+        verdict_title = ttk.Label(verdict_header_frame, text="Analysis Verdict", style='CardHeader.TLabel')
+        verdict_title.pack(side=tk.LEFT)
+        
+        self.result_time = ttk.Label(verdict_header_frame, text="", style='Muted.TLabel')
+        self.result_time.pack(side=tk.RIGHT)
+        
+        # Main verdict display
         self.verdict_result = ttk.Label(
-            verdict_frame, 
-            text="Not analyzed yet", 
-            font=("Segoe UI", 18, "bold")  # Slightly smaller font
+            verdict_card, 
+            text="No analysis performed yet", 
+            style='Real.TLabel'
         )
-        self.verdict_result.pack(anchor=tk.W)
+        self.verdict_result.pack(pady=(0, 15))
         
-        # Confidence bar frame - more compact
-        confidence_frame = ttk.LabelFrame(
-            result_left_frame, 
-            text="Analysis Confidence"
-        )
-        confidence_frame.pack(fill=tk.X, pady=(5, 10))
+        # Confidence display
+        confidence_frame = tk.Frame(verdict_card, bg='#f0fdf4')
+        confidence_frame.pack(fill=tk.X)
         
-        # Confidence level indicators
-        level_frame = ttk.Frame(confidence_frame)
-        level_frame.pack(fill=tk.X)
+        confidence_label = ttk.Label(confidence_frame, text="Confidence Level", style='Card.TLabel')
+        confidence_label.pack(anchor=tk.W, pady=(0, 5))
         
-        low_label = ttk.Label(level_frame, text="Low", font=("Segoe UI", 9))
-        low_label.pack(side=tk.LEFT)
+        # Progress bar container
+        progress_container = tk.Frame(confidence_frame, bg='#f0fdf4')
+        progress_container.pack(fill=tk.X, pady=(0, 5))
         
-        high_label = ttk.Label(level_frame, text="High", font=("Segoe UI", 9))
-        high_label.pack(side=tk.RIGHT)
-        
-        # Confidence progress bar
         self.confidence_bar = ttk.Progressbar(
-            confidence_frame, 
+            progress_container, 
             orient=tk.HORIZONTAL, 
-            length=100, 
-            mode='determinate'
+            length=300, 
+            mode='determinate',
+            style='TProgressbar'
         )
-        self.confidence_bar.pack(fill=tk.X, pady=(5, 5))
+        self.confidence_bar.pack(side=tk.LEFT, fill=tk.X, expand=True)
         
-        # Percentage display - more compact
         self.confidence_text = ttk.Label(
-            confidence_frame, 
+            progress_container, 
             text="0%", 
-            font=("Segoe UI", 12, "bold")
+            style='CardHeader.TLabel'
         )
-        self.confidence_text.pack(anchor=tk.CENTER, pady=(0, 5))
+        self.confidence_text.pack(side=tk.RIGHT, padx=(10, 0))
         
-        # Models results frame with scrollable area
-        models_frame = ttk.LabelFrame(
-            result_left_frame, 
-            text="Individual Model Results",
-            padding=10
-        )
-        models_frame.pack(fill=tk.BOTH, expand=True, pady=10)
+        # Model results section
+        models_results_card = ttk.Frame(results_container, style='Card.TFrame', padding=20)
+        models_results_card.pack(fill=tk.BOTH, expand=True)
         
-        # Create a canvas with scrollbar for model results
-        model_canvas = tk.Canvas(models_frame)
-        model_scrollbar = ttk.Scrollbar(models_frame, orient="vertical", command=model_canvas.yview)
-        scrollable_frame = ttk.Frame(model_canvas)
+        models_header = ttk.Label(models_results_card, text="Individual Model Predictions", style='CardHeader.TLabel')
+        models_header.pack(anchor=tk.W, pady=(0, 15))
         
-        # Configure the canvas
-        scrollable_frame.bind(
-            "<Configure>",
-            lambda e: model_canvas.configure(scrollregion=model_canvas.bbox("all"))
-        )
+        # Create model results table
+        self.create_model_results_table(models_results_card)
+
+    def create_model_results_table(self, parent):
+        """Create a modern table for model results"""
+        table_frame = tk.Frame(parent, bg='#f0fdf4')
+        table_frame.pack(fill=tk.BOTH, expand=True)
         
-        model_canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
-        model_canvas.configure(yscrollcommand=model_scrollbar.set)
+        # Table headers
+        headers = ["Model", "Prediction", "Confidence"] #, "Fake Prob", "Real Prob"]
+        header_frame = tk.Frame(table_frame, bg='white', relief='solid', borderwidth=1)
+        header_frame.pack(fill=tk.X, pady=(0, 1))
         
-        # Pack the canvas and scrollbar
-        model_canvas.pack(side="left", fill="both", expand=True)
-        model_scrollbar.pack(side="right", fill="y")
-        
-        # Headers for model results
-        headers_frame = ttk.Frame(scrollable_frame)
-        headers_frame.pack(fill=tk.X)
-        
-        header_texts = ["Model", "Prediction", "Confidence", "Fake/Real Prob"]
-        widths = [15, 12, 12, 30]  # Reduced widths to fit better
-        
-        for i, header in enumerate(header_texts):
-            header_label = ttk.Label(
-                headers_frame, 
+        for i, header in enumerate(headers):
+            header_label = tk.Label(
+                header_frame, 
                 text=header, 
-                font=("Segoe UI", 9, "bold"),  # Slightly smaller font
-                width=widths[i]
+                font=('Segoe UI', 11, 'bold'),
+                bg='white',
+                fg=self.primary_color,
+                padx=10,
+                pady=10
             )
-            header_label.grid(row=0, column=i, padx=3, sticky=tk.W)
+            header_label.grid(row=0, column=i, sticky='ew', padx=0, pady=0)
+            header_frame.grid_columnconfigure(i, weight=1, uniform="col")
         
-        # Content frame for model results
-        self.model_results_frame = ttk.Frame(scrollable_frame)
-        self.model_results_frame.pack(fill=tk.X, pady=5)
-        
-        # Model result rows (to be filled in during analysis)
+        # Model rows
         self.model_result_rows = {}
+        models = ["Naive Bayes", "SVM", "BPNN", "Weighted Ensemble"]
         
-        # Create a row for each model
-        row = 0
-        for model_name in ["Naive Bayes", "SVM", "BPNN", "Weighted Ensemble"]:
-            row_frame = ttk.Frame(self.model_results_frame)
-            row_frame.pack(fill=tk.X, pady=1)  # Reduced padding
+        for idx, model_name in enumerate(models):
+            row_frame = tk.Frame(table_frame, bg='white', relief='solid', borderwidth=1)
+            row_frame.pack(fill=tk.X, pady=(0, 1))
             
-            model_label = ttk.Label(row_frame, text=model_name, width=widths[0], font=("Segoe UI", 9))
-            model_label.grid(row=row, column=0, padx=3, sticky=tk.W)
-            
-            prediction_label = ttk.Label(row_frame, text="-", width=widths[1], font=("Segoe UI", 9))
-            prediction_label.grid(row=row, column=1, padx=3, sticky=tk.W)
-            
-            confidence_label = ttk.Label(row_frame, text="-", width=widths[2], font=("Segoe UI", 9))
-            confidence_label.grid(row=row, column=2, padx=3, sticky=tk.W)
-            
-            # Mini progress bar for probabilities
-            prob_frame = ttk.Frame(row_frame)
-            prob_frame.grid(row=row, column=3, padx=3, sticky=tk.W)
-            
-            prob_bar = ttk.Progressbar(
-                prob_frame, 
-                orient=tk.HORIZONTAL, 
-                length=120,  # Shorter progress bar
-                mode='determinate'
+            # Model name
+            model_label = tk.Label(
+                row_frame, text=model_name, 
+                font=('Segoe UI', 10, 'bold'),
+                bg='white', fg=self.text_color,
+                padx=10, pady=8
             )
-            prob_bar.pack(side=tk.LEFT)
+            model_label.grid(row=0, column=0, sticky='ew', padx=0, pady=0)
             
-            prob_text = ttk.Label(prob_frame, text="F: 0% | R: 0%", font=("Segoe UI", 9))  # Shorter text
-            prob_text.pack(side=tk.LEFT, padx=3)
+            # Prediction
+            prediction_label = tk.Label(
+                row_frame, text="-", 
+                font=('Segoe UI', 10, 'bold'),
+                bg='white', fg=self.muted_color,
+                padx=10, pady=8
+            )
+            prediction_label.grid(row=0, column=1, sticky='ew', padx=0, pady=0)
             
-            # Store references to labels
+            # Confidence
+            confidence_label = tk.Label(
+                row_frame, text="-", 
+                font=('Segoe UI', 10),
+                bg='white', fg=self.text_color,
+                padx=10, pady=8
+            )
+            confidence_label.grid(row=0, column=2, sticky='ew', padx=0, pady=0)
+            
+            # Fake probability
+            # fake_prob_label = tk.Label(
+            #     row_frame, text="-", 
+            #     font=('Segoe UI', 10),
+            #     bg='white', fg=self.fake_color,
+            #     padx=10, pady=8
+            # )
+            # fake_prob_label.grid(row=0, column=3, sticky='ew', padx=0, pady=0)
+            
+            # Real probability
+            # real_prob_label = tk.Label(
+            #     row_frame, text="-", 
+            #     font=('Segoe UI', 10),
+            #     bg='white', fg=self.real_color,
+            #     padx=10, pady=8
+            # )
+            # real_prob_label.grid(row=0, column=4, sticky='ew', padx=0, pady=0)
+            
+            # Configure column weights with uniform sizing
+            for i in range(3): # Changed from 5 to 3 columns
+                row_frame.grid_columnconfigure(i, weight=1, uniform="col")
+            
+            # Store references
             self.model_result_rows[model_name] = {
                 'prediction': prediction_label,
                 'confidence': confidence_label,
-                'bar': prob_bar,
-                'prob_text': prob_text
+                # 'fake_prob': fake_prob_label,
+                # 'real_prob': real_prob_label
             }
-            
-            row += 1
+
+    def create_visualization_layout(self):
+        """Create the visualization tab layout"""
+        viz_container = tk.Frame(self.viz_tab, bg=self.bg_color)
+        viz_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
         
-        # Right frame content - Visualizations
-        self.fig = plt.Figure(figsize=(5, 6), dpi=100)  # Slightly smaller figure
-        self.canvas = FigureCanvasTkAgg(self.fig, master=result_right_frame)
+        viz_header = ttk.Label(viz_container, text="Model Performance Visualization", style='Header.TLabel')
+        viz_header.pack(anchor=tk.W, pady=(0, 20))
+        
+        # Matplotlib figure
+        self.fig = plt.Figure(figsize=(10, 8), dpi=100, facecolor='white')
+        self.canvas = FigureCanvasTkAgg(self.fig, master=viz_container)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def create_models_layout(self):
+        """Create the models information tab"""
+        models_container = tk.Frame(self.models_tab, bg=self.bg_color)
+        models_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
         
-        # Tab 2: History
-        self.history_tab = ttk.Frame(self.result_notebook)
-        self.result_notebook.add(self.history_tab, text="History")
+        models_header = ttk.Label(models_container, text="Machine Learning Models", style='Header.TLabel')
+        models_header.pack(anchor=tk.W, pady=(0, 20))
         
-        # History header
-        history_header_frame = ttk.Frame(self.history_tab)
-        history_header_frame.pack(fill=tk.X, pady=(0, 15))
+        # Model cards
+        models_info = [
+            ("Naive Bayes", "Probabilistic classifier based on Bayes' theorem with strong independence assumptions", "Fast, simple, works well with small datasets"),
+            ("Support Vector Machine", "Finds optimal hyperplane to separate fake and real news in high-dimensional space", "Effective for text classification, handles high dimensions well"),
+            ("Neural Network (BPNN)", "Multi-layer perceptron with backpropagation learning algorithm", "Can learn complex patterns, often provides best accuracy"),
+            ("Weighted Ensemble", "Combines predictions from all models using weighted voting", "Leverages strengths of all models for robust predictions")
+        ]
         
-        history_label = ttk.Label(
-            history_header_frame, 
-            text="Analysis History", 
-            font=("Segoe UI", 16, "bold")
-        )
-        history_label.pack(side=tk.LEFT)
-        
-        # Instruction label
-        history_info = ttk.Label(
-            history_header_frame,
-            text="Double-click any item to reload",
-            font=("Segoe UI", 10, "italic")
-        )
-        history_info.pack(side=tk.RIGHT)
-        
-        # Create frame for treeview
-        tree_frame = ttk.Frame(self.history_tab)
-        tree_frame.pack(fill=tk.BOTH, expand=True)
-        
-        self.history_tree = ttk.Treeview(
-            tree_frame,
-            columns=("timestamp", "verdict", "confidence"),
-            show="headings",
-            selectmode="browse"
-        )
-        
-        # Configure columns
-        self.history_tree.heading("timestamp", text="Time")
-        self.history_tree.heading("verdict", text="Verdict")
-        self.history_tree.heading("confidence", text="Confidence")
-        
-        self.history_tree.column("timestamp", width=200, anchor=tk.W)
-        self.history_tree.column("verdict", width=150, anchor=tk.CENTER)
-        self.history_tree.column("confidence", width=150, anchor=tk.CENTER)
-        
-        # Add scrollbar
-        history_scrollbar = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.history_tree.yview)
-        self.history_tree.configure(yscrollcommand=history_scrollbar.set)
-        
-        # Apply tag configurations for fake/real rows
-        self.history_tree.tag_configure('fake', background='#ffebee')  # Light red background
-        self.history_tree.tag_configure('real', background='#e8f5e9')  # Light green background
-        
-        history_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-        self.history_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        
-        # Bind double-click on history item
-        self.history_tree.bind("<Double-1>", self.load_history_item)
-        
-        # Tab 3: About
-        self.about_tab = ttk.Frame(self.result_notebook)
-        self.result_notebook.add(self.about_tab, text="About")
-        
-        # About content
-        about_frame = ttk.Frame(self.about_tab)
-        about_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
-        
-        about_title = ttk.Label(
-            about_frame, 
-            text="ML Fake News Detection System", 
-            font=("Segoe UI", 22, "bold")
-        )
-        about_title.pack(fill=tk.X)
-        
-        # Main content area
-        content_frame = ttk.Frame(about_frame)
-        content_frame.pack(fill=tk.BOTH, expand=True)
-        
-        # Model section
-        models_frame = ttk.LabelFrame(content_frame, text="Machine Learning Models")
-        models_frame.pack(fill=tk.X, pady=(10, 20))
-        
-        models_text = """
-Naive Bayes - A probabilistic classifier based on Bayes' theorem
-Support Vector Machine (SVM) - A powerful classification algorithm
-Back-Propagation Neural Network (BPNN) - A deep learning approach
-Weighted Ensemble - Combines all models for optimal prediction
-        """
-        
-        models_label = ttk.Label(
-            models_frame, 
-            text=models_text.strip(),
-            font=("Segoe UI", 11),
-            justify=tk.LEFT
-        )
-        models_label.pack(anchor=tk.W, fill=tk.X)
-        
-        # Features section
-        features_frame = ttk.LabelFrame(content_frame, text="Key Features")
-        features_frame.pack(fill=tk.X, pady=(0, 20))
-        
-        features_text = """
-Multi-model analysis with confidence scores
-Interactive visualization of prediction confidence
-History tracking of previous analyses
-Sample news texts for testing
-Detailed breakdown of individual model predictions
-        """
-        
-        features_label = ttk.Label(
-            features_frame, 
-            text=features_text.strip(),
-            font=("Segoe UI", 11),
-            justify=tk.LEFT
-        )
-        features_label.pack(anchor=tk.W, fill=tk.X)
-        
-        # Footer with credits
-        footer_frame = ttk.Frame(content_frame)
-        footer_frame.pack(fill=tk.X, pady=10)
-        
-        developed_label = ttk.Label(
-            footer_frame,
-            text="Developed using Python, Tkinter and scikit-learn",
-            font=("Segoe UI", 10, "italic")
-        )
-        developed_label.pack(side=tk.LEFT)
-        
-        date_label = ttk.Label(
-            footer_frame,
-            text="September 2025",
-            font=("Segoe UI", 10)
-        )
-        date_label.pack(side=tk.RIGHT)
-        
-        # Status bar
-        status_frame = ttk.Frame(main_frame)
-        status_frame.pack(fill=tk.X, pady=(15, 0))
-        
-        # Add a separator above status bar
-        separator = ttk.Separator(main_frame, orient='horizontal')
-        separator.pack(fill=tk.X, pady=(5, 5))
-        
-        # Status message
-        self.status_label = ttk.Label(
-            status_frame, 
-            text="Ready. Load text and click 'Analyze Text' to analyze.",
-            font=("Segoe UI", 9)
-        )
-        self.status_label.pack(side=tk.LEFT, padx=(5, 10))
-        
-        # Version on the right
-        version_label = ttk.Label(
-            status_frame, 
-            text="v1.0.0",
-            font=("Segoe UI", 9)
-        )
-        version_label.pack(side=tk.RIGHT, padx=10)
+        for name, description, advantages in models_info:
+            model_card = ttk.Frame(models_container, style='Card.TFrame', padding=20)
+            model_card.pack(fill=tk.X, pady=(0, 15))
+            
+            model_name = ttk.Label(model_card, text=name, style='CardHeader.TLabel')
+            model_name.pack(anchor=tk.W, pady=(0, 8))
+            
+            model_desc = ttk.Label(model_card, text=description, style='Card.TLabel', wraplength=600)
+            model_desc.pack(anchor=tk.W, pady=(0, 5))
+            
+            model_adv = ttk.Label(model_card, text=f"Advantages: {advantages}", style='Muted.TLabel', wraplength=600)
+            model_adv.pack(anchor=tk.W)
 
     def load_text(self, text):
         """Load text into the input field"""
         self.text_input.delete(1.0, tk.END)
         self.text_input.insert(tk.END, text)
-        self.status_label.config(text=f"Loaded text ({len(text)} characters)")
+        self.status_label.config(text=f"Loaded example text ({len(text)} characters)")
 
-    def clear_input(self):
-        """Clear the input text field"""
-        self.text_input.delete(1.0, tk.END)
-        self.status_label.config(text="Input cleared")
-
-    def save_results(self):
-        """Save the analysis results to a file"""
-        if not hasattr(self, 'last_analysis') or not self.last_analysis:
-            messagebox.showinfo("No Analysis", "Please analyze a text before saving results.")
-            return
-        
-        # Ask for file location
-        file_path = filedialog.asksaveasfilename(
-            defaultextension=".json",
-            filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
-            title="Save Analysis Results"
-        )
-        
-        if not file_path:
-            return  # User cancelled
-        
-        # Prepare data for saving
-        save_data = {
-            "text": self.last_analysis["text"],
-            "timestamp": self.last_analysis["timestamp"],
-            "verdict": self.last_analysis["verdict"],
-            "confidence": self.last_analysis["confidence"],
-            "model_predictions": self.last_analysis["model_predictions"]
-        }
-        
-        try:
-            with open(file_path, 'w') as file:
-                json.dump(save_data, file, indent=4)
-            
-            self.status_label.config(text=f"Results saved to {os.path.basename(file_path)}")
-        except Exception as e:
-            messagebox.showerror("Error Saving File", f"Failed to save results: {str(e)}")
+    def load_from_history(self, event):
+        """Load analysis from history"""
+        selection = self.history_listbox.curselection()
+        if selection:
+            index = selection[0]
+            if index < len(self.history):
+                history_item = self.history[index]
+                self.text_input.delete(1.0, tk.END)
+                self.text_input.insert(tk.END, history_item["text"])
+                self._update_ui_with_results(history_item)
 
     def analyze_text(self):
         """Analyze the entered text for fake news"""
@@ -854,39 +726,34 @@ Detailed breakdown of individual model predictions
 
     def _update_ui_with_results(self, analysis_result):
         """Update the UI with analysis results"""
-        # Update verdict
         verdict = analysis_result["verdict"]
         confidence = analysis_result["confidence"]
         
-        # Update title and timestamp
-        self.result_title.config(text="Analysis Results")
-        self.result_time.config(text=analysis_result["timestamp"])
+        # Update timestamp
+        self.result_time.config(text=f"Analyzed: {analysis_result['timestamp']}")
         
-        # Update verdict with appropriate color
+        # Update verdict with enhanced styling
         if verdict == "FAKE":
             self.verdict_result.config(
-                text="FAKE NEWS", 
-                font=("Segoe UI", 22, "bold"),
-                foreground="#e53935"  # Red color for fake
+                text="⚠️ FAKE NEWS DETECTED", 
+                style='Fake.TLabel'
             )
         else:
             self.verdict_result.config(
-                text="REAL NEWS", 
-                font=("Segoe UI", 22, "bold"),
-                foreground="#43a047"  # Green color for real
+                text="✅ APPEARS TO BE REAL NEWS", 
+                style='Real.TLabel'
             )
             
-        # Create animated effect for confidence updates
+        # Animate confidence bar
         current_value = self.confidence_bar['value']
         target_value = confidence * 100
         
-        def animate_progress(current, target, step=4):
+        def animate_progress(current, target, step=3):
             if abs(current - target) <= step:
                 self.confidence_bar['value'] = target
                 self.confidence_text.config(text=f"{confidence:.1%}")
                 return
             
-            # Move toward target
             if current < target:
                 current += step
             else:
@@ -894,151 +761,129 @@ Detailed breakdown of individual model predictions
                 
             self.confidence_bar['value'] = current
             self.confidence_text.config(text=f"{current/100:.1%}")
-            self.root.after(20, lambda: animate_progress(current, target))
+            self.root.after(15, lambda: animate_progress(current, target))
         
-        # Start animation
         animate_progress(current_value, target_value)
         
-        # Update individual model results
+        # Update model results table
         model_predictions = analysis_result["model_predictions"]
         
         for model_name, row_data in self.model_result_rows.items():
             if model_name in model_predictions:
                 pred_data = model_predictions[model_name]
                 
-                # Update prediction
+                # Update prediction with color
                 prediction = pred_data['prediction']
                 if prediction == "FAKE":
-                    row_data['prediction'].config(text=prediction, foreground="#e53935")  # Red color for fake
+                    row_data['prediction'].config(text="⚠️ FAKE", fg=self.fake_color)
                 else:
-                    row_data['prediction'].config(text=prediction, foreground="#43a047")  # Green color for real
+                    row_data['prediction'].config(text="✅ REAL", fg=self.real_color)
                 
-                # Update confidence
+                # Update other fields
                 row_data['confidence'].config(text=f"{pred_data['confidence']:.1%}")
-                
-                # Update probability bar and text
-                fake_prob = pred_data['fake_probability']
-                real_prob = pred_data['real_probability']
-                
-                row_data['bar']['value'] = fake_prob * 100
-                row_data['prob_text'].config(
-                    text=f"F: {fake_prob:.1%} | R: {real_prob:.1%}"
-                )
+                # row_data['fake_prob'].config(text=f"{pred_data['fake_probability']:.1%}")
+                # row_data['real_prob'].config(text=f"{pred_data['real_probability']:.1%}")
+        
+        # Update history listbox
+        history_text = f"{analysis_result['timestamp']} - {verdict} ({confidence:.1%})"
+        self.history_listbox.insert(0, history_text)
         
         # Create visualizations
         self.create_visualizations(model_predictions)
-        
-        # Add to history treeview with color tags based on verdict
-        tag = 'fake' if analysis_result["verdict"] == "FAKE" else 'real'
-        
-        history_id = self.history_tree.insert(
-            "", 
-            "end",
-            values=(
-                analysis_result["timestamp"],
-                analysis_result["verdict"],
-                f"{analysis_result['confidence']:.1%}"
-            ),
-            tags=(tag,)
-        )
-        
-        # Select the new item
-        self.history_tree.selection_set(history_id)
         
         # Switch to results tab
         self.result_notebook.select(0)
         
         # Update status
-        self.status_label.config(text=f"Analysis completed: {verdict} news with {confidence:.1%} confidence")
+        confidence_level = "High" if confidence > 0.8 else "Medium" if confidence > 0.6 else "Low"
+        self.status_label.config(text=f"Analysis complete: {verdict} news detected with {confidence_level.lower()} confidence ({confidence:.1%})")
 
     def create_visualizations(self, model_predictions):
         """Create and update visualizations based on predictions"""
         self.fig.clear()
         
-        # Create two subplots
-        gs = self.fig.add_gridspec(2, 1, height_ratios=[1.5, 1])
-        ax1 = self.fig.add_subplot(gs[0])
-        ax2 = self.fig.add_subplot(gs[1])
+        # Set figure style
+        plt.style.use('seaborn-v0_8-whitegrid')
         
-        # 1. Bar chart comparison of fake vs real probabilities
+        # Create subplots
+        gs = self.fig.add_gridspec(2, 2, height_ratios=[1.2, 1], width_ratios=[1, 1])
+        ax1 = self.fig.add_subplot(gs[0, :])  # Top spans both columns
+        ax2 = self.fig.add_subplot(gs[1, 0])  # Bottom left
+        ax3 = self.fig.add_subplot(gs[1, 1])  # Bottom right
+        
+        # 1. Model comparison bar chart
         model_names = []
         fake_probs = []
         real_probs = []
         
         for model_name, pred_data in model_predictions.items():
-            if model_name != "Weighted Ensemble":  # Exclude ensemble from first chart
-                model_names.append(model_name)
+            if model_name != "Weighted Ensemble":
+                model_names.append(model_name.replace(" ", "\n"))
                 fake_probs.append(pred_data['fake_probability'])
                 real_probs.append(pred_data['real_probability'])
         
         x = np.arange(len(model_names))
         width = 0.35
         
-        ax1.bar(x - width/2, fake_probs, width, label='Fake Probability', color='#e53935', alpha=0.7)
-        ax1.bar(x + width/2, real_probs, width, label='Real Probability', color='#43a047', alpha=0.7)
+        bars1 = ax1.bar(x - width/2, fake_probs, width, label='Fake Probability', 
+                       color='#be123c', alpha=0.8, edgecolor='white', linewidth=1)
+        bars2 = ax1.bar(x + width/2, real_probs, width, label='Real Probability', 
+                       color='#15803d', alpha=0.8, edgecolor='white', linewidth=1)
         
-        ax1.set_ylabel('Probability')
-        ax1.set_title('Model Prediction Comparison')
+        ax1.set_ylabel('Probability', fontsize=12, fontweight='bold')
+        ax1.set_title('Model Prediction Comparison', fontsize=14, fontweight='bold', pad=20)
         ax1.set_xticks(x)
-        ax1.set_xticklabels(model_names)
-        ax1.legend()
-        ax1.set_ylim(0, 1)
+        ax1.set_xticklabels(model_names, fontsize=10)
+        ax1.legend(fontsize=11, frameon=True, fancybox=True, shadow=True)
+        ax1.set_ylim(0, 1.1)
+        ax1.grid(True, alpha=0.3)
         
-        for i, prob in enumerate(fake_probs):
-            ax1.text(i - width/2, prob + 0.02, f"{prob:.2f}", ha='center', fontsize=9)
-            
-        for i, prob in enumerate(real_probs):
-            ax1.text(i + width/2, prob + 0.02, f"{prob:.2f}", ha='center', fontsize=9)
+        # Add value labels on bars
+        for bar in bars1:
+            height = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width()/2., height + 0.02,
+                    f'{height:.2f}', ha='center', va='bottom', fontsize=9, fontweight='bold')
         
-        # Add horizontal line at 0.5
-        ax1.axhline(y=0.5, color='black', linestyle='--', alpha=0.3)
+        for bar in bars2:
+            height = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width()/2., height + 0.02,
+                    f'{height:.2f}', ha='center', va='bottom', fontsize=9, fontweight='bold')
         
-        # 2. Confidence gauge chart
-        model_names = list(model_predictions.keys())
+        # 2. Confidence levels pie chart
+        model_names_all = list(model_predictions.keys())
         confidences = [data['confidence'] for data in model_predictions.values()]
-        predictions = [data['prediction'] for data in model_predictions.values()]
         
-        colors = ['#e53935' if p == "FAKE" else '#43a047' for p in predictions]
+        colors = ['#be123c' if model_predictions[name]['prediction'] == "FAKE" else '#15803d' 
+                 for name in model_names_all]
         
-        ax2.bar(model_names, confidences, color=colors)
-        ax2.set_ylabel('Confidence')
-        ax2.set_title('Model Confidence Levels')
-        ax2.set_ylim(0, 1)
+        wedges, texts, autotexts = ax2.pie(confidences, labels=model_names_all, autopct='%1.1f%%',
+                                          colors=colors, startangle=90, textprops={'fontsize': 9})
+        ax2.set_title('Confidence Distribution', fontsize=12, fontweight='bold')
         
-        for i, conf in enumerate(confidences):
-            ax2.text(i, conf + 0.02, f"{conf:.2f}", ha='center', fontsize=9)
+        # 3. Ensemble result gauge
+        ensemble_data = model_predictions["Weighted Ensemble"]
+        fake_prob = ensemble_data['fake_probability']
+        real_prob = ensemble_data['real_probability']
         
-        # Add horizontal lines for confidence levels
-        ax2.axhline(y=0.7, color='black', linestyle='--', alpha=0.3)
-        ax2.text(len(model_names)-0.5, 0.72, 'High Confidence', ha='right', fontsize=8)
+        # Create a simple gauge-like visualization
+        categories = ['Fake\nProbability', 'Real\nProbability']
+        values = [fake_prob, real_prob]
+        colors_gauge = ['#be123c', '#15803d']
         
-        ax2.axhline(y=0.5, color='black', linestyle='--', alpha=0.3)
-        ax2.text(len(model_names)-0.5, 0.52, 'Medium Confidence', ha='right', fontsize=8)
+        bars = ax3.bar(categories, values, color=colors_gauge, alpha=0.8, 
+                      edgecolor='white', linewidth=2)
+        ax3.set_ylabel('Probability', fontsize=12, fontweight='bold')
+        ax3.set_title('Ensemble Prediction', fontsize=12, fontweight='bold')
+        ax3.set_ylim(0, 1)
+        ax3.grid(True, alpha=0.3)
         
-        self.fig.tight_layout()
+        # Add value labels
+        for bar, value in zip(bars, values):
+            ax3.text(bar.get_x() + bar.get_width()/2., value + 0.02,
+                    f'{value:.1%}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+        
+        self.fig.tight_layout(pad=3.0)
         self.canvas.draw()
-
-    def load_history_item(self, event):
-        """Load a history item when double-clicked"""
-        selected_item = self.history_tree.selection()
-        if not selected_item:
-            return
-        
-        item_index = self.history_tree.index(selected_item[0])
-        if item_index < 0 or item_index >= len(self.history):
-            return
-        
-        history_item = self.history[item_index]
-        
-        # Load the text
-        self.text_input.delete(1.0, tk.END)
-        self.text_input.insert(tk.END, history_item["text"])
-        
-        # Update the UI with the results
-        self._update_ui_with_results(history_item)
-        
-        # Update status
-        self.status_label.config(text=f"Loaded analysis from history: {history_item['timestamp']}")
 
     def _show_error(self, error_message):
         """Show error message in the UI"""
